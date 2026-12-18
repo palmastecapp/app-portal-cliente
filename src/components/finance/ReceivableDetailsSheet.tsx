@@ -1,13 +1,11 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Modal,
   Pressable,
   ScrollView,
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import {
   Barcode,
@@ -16,7 +14,6 @@ import {
   Download,
   FileText,
   QrCode,
-  X,
 } from 'lucide-react-native';
 import { useReceivableDetails } from '@/hooks/useFinance';
 import { formatCurrency, formatDate } from '@/utils/formatters';
@@ -26,6 +23,7 @@ import { copyWithHaptic } from '@/utils/shareUtils';
 import { downloadAndShareAuthFile } from '@/utils/platformFile';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { AuthenticatedProductImage } from '@/components/common/AuthenticatedProductImage';
 import { toast } from '@/components/ui/ToastHost';
 import { cn } from '@/utils/cn';
@@ -68,29 +66,17 @@ export const ReceivableDetailsSheet: React.FC<ReceivableDetailsSheetProps> = ({
   const digitableLine = inst?.barcode ? formatDigitableLine(inst.barcode, inst.barcode) : '';
 
   return (
-    <Modal
+    <BottomSheet
       visible={Boolean(receivableId)}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={onClose}
+      onClose={onClose}
+      title="Detalhes do Título"
+      subtitle={
+        details
+          ? `${details.header.order.type === 'invoice' ? 'Fatura' : 'Pedido'} ${details.header.order.orderNumber} • Parcela ${details.installment.installmentNumber}`
+          : undefined
+      }
+      fullHeight
     >
-      <SafeAreaView className="flex-1 bg-slate-50">
-        <View className="bg-white border-b border-slate-200 px-4 py-3.5 flex-row items-center justify-between">
-          <View className="flex-1 pr-3">
-            <Text className="text-base font-sans-bold text-slate-900" numberOfLines={1}>
-              Detalhes do Título
-            </Text>
-            {details ? (
-              <Text className="text-xs font-sans text-slate-500 mt-0.5" numberOfLines={1}>
-                {details.header.order.type === 'invoice' ? 'Fatura' : 'Pedido'}{' '}
-                {details.header.order.orderNumber} • Parcela {details.installment.installmentNumber}
-              </Text>
-            ) : null}
-          </View>
-          <Pressable onPress={onClose} hitSlop={10} className="p-1.5 rounded-lg bg-slate-100">
-            <X size={18} color="#475569" />
-          </Pressable>
-        </View>
 
         {isLoading ? (
           <View className="flex-1 items-center justify-center gap-2">
@@ -426,8 +412,7 @@ export const ReceivableDetailsSheet: React.FC<ReceivableDetailsSheetProps> = ({
             </ScrollView>
           </>
         )}
-      </SafeAreaView>
-    </Modal>
+    </BottomSheet>
   );
 };
 

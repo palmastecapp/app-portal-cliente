@@ -1,14 +1,12 @@
 import React, { useState } from 'react';
 import {
   Alert,
-  Modal,
   Pressable,
   ScrollView,
   Switch,
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import Constants from 'expo-constants';
 import {
   ArrowLeftRight,
@@ -19,12 +17,12 @@ import {
   LogOut,
   ShieldCheck,
   User,
-  X,
 } from 'lucide-react-native';
 import { PortalHeader } from '@/components/layout/PortalHeader';
 import { AccountScopeSheet } from '@/components/layout/AccountScopeSheet';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Input } from '@/components/ui/Input';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useEnvironmentStore } from '@/store/useEnvironmentStore';
@@ -316,57 +314,45 @@ export default function ProfileScreen() {
 
       <AccountScopeSheet visible={scopeOpen} onClose={() => setScopeOpen(false)} />
 
-      <Modal
+      <BottomSheet
         visible={passModalOpen}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => setPassModalOpen(false)}
+        onClose={() => setPassModalOpen(false)}
+        title="Alterar Senha"
+        icon={<KeyRound size={18} color="#2563eb" />}
       >
-        <SafeAreaView className="flex-1 bg-slate-50">
-          <View className="bg-white border-b border-slate-200 px-4 py-3.5 flex-row items-center justify-between">
-            <Text className="text-base font-sans-bold text-slate-900">Alterar Senha</Text>
-            <Pressable
-              onPress={() => setPassModalOpen(false)}
-              className="p-1.5 rounded-lg bg-slate-100"
-            >
-              <X size={18} color="#475569" />
-            </Pressable>
-          </View>
-
-          <View className="p-4 gap-3.5">
-            <Input
-              label="Senha Atual"
-              placeholder="Digite sua senha atual"
-              value={currentPassword}
-              onChangeText={setCurrentPassword}
-              isPassword
-            />
-            <Input
-              label="Nova Senha"
-              placeholder="Mínimo 8 caracteres"
-              value={newPassword}
-              onChangeText={setNewPassword}
-              isPassword
-            />
-            <Input
-              label="Confirmar Nova Senha"
-              placeholder="Repita a nova senha"
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              isPassword
-            />
-            <Button
-              variant="primary"
-              size="lg"
-              isLoading={savingPass}
-              onPress={handleChangePassword}
-              className="mt-2"
-            >
-              Salvar Nova Senha
-            </Button>
-          </View>
-        </SafeAreaView>
-      </Modal>
+        <View className="p-4 gap-3.5">
+          <Input
+            label="Senha Atual"
+            placeholder="Digite sua senha atual"
+            value={currentPassword}
+            onChangeText={setCurrentPassword}
+            isPassword
+          />
+          <Input
+            label="Nova Senha"
+            placeholder="Mínimo 8 caracteres"
+            value={newPassword}
+            onChangeText={setNewPassword}
+            isPassword
+          />
+          <Input
+            label="Confirmar Nova Senha"
+            placeholder="Repita a nova senha"
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+            isPassword
+          />
+          <Button
+            variant="primary"
+            size="lg"
+            isLoading={savingPass}
+            onPress={handleChangePassword}
+            className="mt-2"
+          >
+            Salvar Nova Senha
+          </Button>
+        </View>
+      </BottomSheet>
     </View>
   );
 }

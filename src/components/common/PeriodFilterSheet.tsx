@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Calendar, Check, X } from 'lucide-react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Calendar, Check } from 'lucide-react-native';
 import { PeriodFilter } from '@/types/finance';
 import {
   formatDateToBR,
@@ -11,6 +10,7 @@ import {
 import { formatDateInputBR } from '@/utils/masks';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { cn } from '@/utils/cn';
 
 interface PeriodFilterSheetProps {
@@ -27,11 +27,16 @@ export const PeriodFilterSheet: React.FC<PeriodFilterSheetProps> = ({
   onClose,
 }) => {
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <BottomSheet
+      visible={visible}
+      onClose={onClose}
+      title="Filtrar por Período"
+      icon={<Calendar size={18} color="#2563eb" />}
+    >
       {visible ? (
         <PeriodFilterSheetContent value={value} onApply={onApply} onClose={onClose} />
       ) : null}
-    </Modal>
+    </BottomSheet>
   );
 };
 
@@ -71,20 +76,7 @@ const PeriodFilterSheetContent: React.FC<Omit<PeriodFilterSheetProps, 'visible'>
   };
 
   return (
-      <SafeAreaView className="flex-1 bg-slate-50">
-        <View className="bg-white border-b border-slate-200 px-4 py-3.5 flex-row items-center justify-between">
-          <View className="flex-row items-center gap-2">
-            <Calendar size={18} color="#2563eb" />
-            <Text className="text-base font-sans-bold text-slate-900">
-              Filtrar por Período
-            </Text>
-          </View>
-          <Pressable onPress={onClose} hitSlop={10} className="p-1.5 rounded-lg bg-slate-100">
-            <X size={18} color="#475569" />
-          </Pressable>
-        </View>
-
-        <ScrollView className="flex-1 p-4" contentContainerStyle={{ gap: 16 }}>
+        <ScrollView className="p-4" contentContainerStyle={{ gap: 16, paddingBottom: 12 }}>
           <View className="gap-2">
             <Text className="text-xs font-sans-bold text-slate-500 uppercase tracking-wider">
               Atalhos Rápidos
@@ -181,6 +173,5 @@ const PeriodFilterSheetContent: React.FC<Omit<PeriodFilterSheetProps, 'visible'>
             </View>
           </View>
         </ScrollView>
-      </SafeAreaView>
   );
 };

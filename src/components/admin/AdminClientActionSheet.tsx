@@ -1,14 +1,12 @@
 import React, { useState } from 'react';
 import {
   Alert,
-  Modal,
   Pressable,
   ScrollView,
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Copy, KeyRound, Mail, ShieldAlert, X } from 'lucide-react-native';
+import { Copy, KeyRound, Mail, ShieldAlert } from 'lucide-react-native';
 import { AdminClientItem, adminService } from '@/services/adminService';
 import { useAdminMutations } from '@/hooks/useAdminClients';
 import { ErpWebConflictAnalysisResponse, ErpWebUnifyPayload } from '@/types/erpWeb';
@@ -17,6 +15,7 @@ import { copyWithHaptic } from '@/utils/shareUtils';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { toast } from '@/components/ui/ToastHost';
 import { cn } from '@/utils/cn';
 
@@ -126,26 +125,13 @@ const AdminClientActionContent: React.FC<{
   };
 
   return (
-    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView className="flex-1 bg-slate-50">
-        <View className="bg-white border-b border-slate-200 px-4 py-3.5 flex-row items-center justify-between">
-          <View className="flex-1 pr-2">
-            <Text className="text-base font-sans-bold text-slate-900" numberOfLines={1}>
-              {client.nome}
-            </Text>
-            <Text className="text-xs font-mono text-slate-500 mt-0.5">
-              Cód. {client.codigo}
-              {client.cpfCnpj || client.cnpjCpf
-                ? ` • ${formatCpfCnpj(client.cpfCnpj || client.cnpjCpf)}`
-                : ''}
-            </Text>
-          </View>
-          <Pressable onPress={onClose} hitSlop={10} className="p-1.5 rounded-lg bg-slate-100">
-            <X size={18} color="#475569" />
-          </Pressable>
-        </View>
-
-        <ScrollView className="flex-1 p-4" contentContainerStyle={{ gap: 14, paddingBottom: 32 }}>
+    <BottomSheet
+      visible
+      onClose={onClose}
+      title={client.nome}
+      subtitle={`Cód. ${client.codigo}${client.cpfCnpj || client.cnpjCpf ? ` • ${formatCpfCnpj(client.cpfCnpj || client.cnpjCpf)}` : ''}`}
+    >
+        <ScrollView className="p-4" contentContainerStyle={{ gap: 14, paddingBottom: 16 }}>
           <View className="bg-white rounded-2xl border border-slate-200 p-4 flex-row items-center justify-between">
             <View className="gap-1">
               <Text className="text-xs font-sans text-slate-500">Status no Portal</Text>
@@ -309,7 +295,6 @@ const AdminClientActionContent: React.FC<{
             </View>
           )}
         </ScrollView>
-      </SafeAreaView>
-    </Modal>
+    </BottomSheet>
   );
 };

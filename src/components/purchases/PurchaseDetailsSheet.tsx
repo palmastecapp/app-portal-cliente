@@ -1,20 +1,19 @@
 import React from 'react';
 import {
   ActivityIndicator,
-  Modal,
   Pressable,
   ScrollView,
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Barcode, CheckCircle2, X } from 'lucide-react-native';
+import { Barcode, CheckCircle2 } from 'lucide-react-native';
 import { PurchaseOrder } from '@/types/purchases';
 import { usePurchaseDetails } from '@/hooks/usePurchases';
 import { formatCurrency, formatDate } from '@/utils/formatters';
 import { AuthenticatedProductImage } from '@/components/common/AuthenticatedProductImage';
 import { Badge } from '@/components/ui/Badge';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 
 interface PurchaseDetailsSheetProps {
   order: PurchaseOrder | null;
@@ -30,29 +29,13 @@ export const PurchaseDetailsSheet: React.FC<PurchaseDetailsSheetProps> = ({
   const fullOrder = detailQuery.data || order;
 
   return (
-    <Modal
+    <BottomSheet
       visible={Boolean(order)}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={onClose}
+      onClose={onClose}
+      title={`Pedido #${fullOrder?.ordem ?? ''}`}
+      subtitle={`${fullOrder?.empresaNome || 'PalmasTec'}${fullOrder?.dataOrdem ? ` • ${formatDate(fullOrder.dataOrdem)}` : ''}`}
     >
-      <SafeAreaView className="flex-1 bg-slate-50">
-        <View className="bg-white border-b border-slate-200 px-4 py-3.5 flex-row items-center justify-between">
-          <View className="flex-1 pr-3">
-            <Text className="text-base font-sans-bold text-slate-900">
-              Pedido #{fullOrder?.ordem}
-            </Text>
-            <Text className="text-xs font-sans text-slate-500 mt-0.5" numberOfLines={1}>
-              {fullOrder?.empresaNome || 'PalmasTec'} •{' '}
-              {fullOrder?.dataOrdem ? formatDate(fullOrder.dataOrdem) : ''}
-            </Text>
-          </View>
-          <Pressable onPress={onClose} hitSlop={10} className="p-1.5 rounded-lg bg-slate-100">
-            <X size={18} color="#475569" />
-          </Pressable>
-        </View>
-
-        <ScrollView className="flex-1 p-4" contentContainerStyle={{ gap: 12, paddingBottom: 32 }}>
+        <ScrollView className="p-4" contentContainerStyle={{ gap: 12, paddingBottom: 16 }}>
           {fullOrder ? (
             <>
               <View className="bg-white rounded-2xl border border-slate-200 p-4 gap-2">
@@ -175,7 +158,6 @@ export const PurchaseDetailsSheet: React.FC<PurchaseDetailsSheetProps> = ({
             </>
           ) : null}
         </ScrollView>
-      </SafeAreaView>
-    </Modal>
+    </BottomSheet>
   );
 };

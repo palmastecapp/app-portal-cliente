@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { AlertCircle, ShieldPlus, X } from 'lucide-react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { AlertCircle, ShieldPlus } from 'lucide-react-native';
 import { adminService } from '@/services/adminService';
 import { useAdminMutations } from '@/hooks/useAdminClients';
 import { ErpWebConflictAnalysisResponse, ErpWebUnifyPayload } from '@/types/erpWeb';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { toast } from '@/components/ui/ToastHost';
 
 interface AdminCreateModalProps {
@@ -83,28 +83,16 @@ export const AdminCreateModal: React.FC<AdminCreateModalProps> = ({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView className="flex-1 bg-slate-50">
-        <View className="bg-white border-b border-slate-200 px-4 py-3.5 flex-row items-center justify-between">
-          <View className="flex-row items-center gap-2">
-            <ShieldPlus size={18} color="#2563eb" />
-            <Text className="text-base font-sans-bold text-slate-900">
-              Novo Administrador
-            </Text>
-          </View>
-          <Pressable
-            onPress={() => {
-              resetForm();
-              onClose();
-            }}
-            hitSlop={10}
-            className="p-1.5 rounded-lg bg-slate-100"
-          >
-            <X size={18} color="#475569" />
-          </Pressable>
-        </View>
-
-        <ScrollView className="flex-1 p-4" contentContainerStyle={{ gap: 12, paddingBottom: 32 }}>
+    <BottomSheet
+      visible={visible}
+      onClose={() => {
+        resetForm();
+        onClose();
+      }}
+      title="Novo Administrador"
+      icon={<ShieldPlus size={18} color="#2563eb" />}
+    >
+        <ScrollView className="p-4" contentContainerStyle={{ gap: 12, paddingBottom: 16 }}>
           <View className="bg-white rounded-2xl border border-slate-200 p-4 gap-3.5">
             {errorMsg ? (
               <View className="bg-rose-50 border border-rose-200 rounded-xl p-3 flex-row items-start gap-2">
@@ -186,7 +174,6 @@ export const AdminCreateModal: React.FC<AdminCreateModalProps> = ({
             </Button>
           </View>
         </ScrollView>
-      </SafeAreaView>
-    </Modal>
+    </BottomSheet>
   );
 };

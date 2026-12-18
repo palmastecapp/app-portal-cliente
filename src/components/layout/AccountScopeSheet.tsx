@@ -2,17 +2,16 @@ import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Modal,
   Pressable,
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Building2, Check, Globe, Layers, Search, X } from 'lucide-react-native';
+import { Building2, Check, Globe, Layers, Search } from 'lucide-react-native';
 import { useAuthStore } from '@/store/useAuthStore';
 import { scopeService } from '@/services/scopeService';
 import { ScopeClientItem, ScopeGroupItem } from '@/types/scope';
 import { Input } from '@/components/ui/Input';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { formatCpfCnpj } from '@/utils/masks';
 import { cn } from '@/utils/cn';
 
@@ -100,25 +99,18 @@ export const AccountScopeSheet: React.FC<AccountScopeSheetProps> = ({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView className="flex-1 bg-slate-50">
-        <View className="bg-white border-b border-slate-200 px-4 py-3.5 flex-row items-center justify-between">
-          <View className="flex-1">
-            <Text className="text-base font-sans-bold text-slate-900">
-              {isAdmin ? 'Escopo de Visualização' : 'Selecionar Conta'}
-            </Text>
-            <Text className="text-xs font-sans text-slate-500">
-              {isAdmin
-                ? 'Filtre títulos e compras por cliente ou grupo econômico'
-                : 'Escolha qual empresa deseja visualizar'}
-            </Text>
-          </View>
-          <Pressable onPress={onClose} hitSlop={10} className="p-1.5 rounded-lg bg-slate-100">
-            <X size={18} color="#475569" />
-          </Pressable>
-        </View>
-
-        <View className="p-4 gap-3 flex-1">
+    <BottomSheet
+      visible={visible}
+      onClose={onClose}
+      title={isAdmin ? 'Escopo de Visualização' : 'Selecionar Conta'}
+      subtitle={
+        isAdmin
+          ? 'Filtre títulos e compras por cliente ou grupo econômico'
+          : 'Escolha qual empresa deseja visualizar'
+      }
+      fullHeight={isAdmin}
+    >
+        <View className={isAdmin ? 'p-4 gap-3 flex-1' : 'p-4 gap-3'}>
           <Pressable
             onPress={handleSelectAll}
             className={cn(
@@ -288,7 +280,6 @@ export const AccountScopeSheet: React.FC<AccountScopeSheetProps> = ({
             />
           )}
         </View>
-      </SafeAreaView>
-    </Modal>
+    </BottomSheet>
   );
 };
