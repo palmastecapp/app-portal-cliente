@@ -4,20 +4,23 @@ import {
   Pressable,
   RefreshControl,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { Calendar, CheckCircle2, Clock, Search, ShoppingBag, X } from 'lucide-react-native';
+import { Calendar, CheckCircle2, Clock, ShoppingBag } from 'lucide-react-native';
 import { PortalHeader } from '@/components/layout/PortalHeader';
 import { AccountScopeSheet } from '@/components/layout/AccountScopeSheet';
 import { PeriodFilterSheet } from '@/components/common/PeriodFilterSheet';
+import {
+  SearchFilterInput,
+  SearchFilterOption,
+} from '@/components/common/SearchFilterInput';
 import { PurchaseCard } from '@/components/purchases/PurchaseCard';
 import { PurchaseDetailsSheet } from '@/components/purchases/PurchaseDetailsSheet';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { usePurchasesInfinite, usePurchasesSummary } from '@/hooks/usePurchases';
 import { usePurchasesStore } from '@/store/usePurchasesStore';
-import { PurchaseStatusFilter } from '@/types/purchases';
+import { PurchaseSearchType, PurchaseStatusFilter } from '@/types/purchases';
 import { formatCurrency } from '@/utils/formatters';
 import { PeriodFilter } from '@/types/finance';
 import { cn } from '@/utils/cn';
@@ -27,6 +30,34 @@ const PURCHASE_TABS: { id: PurchaseStatusFilter; label: string }[] = [
   { id: 'pagos', label: 'Finalizados' },
 ];
 
+const PURCHASE_SEARCH_OPTIONS: SearchFilterOption<PurchaseSearchType>[] = [
+  {
+    value: 'all',
+    label: 'Todos (Inteligente)',
+    placeholder: 'Pesquisa inteligente',
+  },
+  {
+    value: 'order_number',
+    label: 'Número do Pedido',
+    placeholder: 'Pesquisar por pedido',
+  },
+  {
+    value: 'product',
+    label: 'Produto',
+    placeholder: 'Pesquisar por produto ou código',
+  },
+  {
+    value: 'seller',
+    label: 'Vendedor',
+    placeholder: 'Pesquisar por vendedor',
+  },
+  {
+    value: 'client',
+    label: 'Cliente',
+    placeholder: 'Pesquisar por cliente',
+  },
+];
+
 export default function PurchasesScreen() {
   const [scopeOpen, setScopeOpen] = useState(false);
   const [periodOpen, setPeriodOpen] = useState(false);
@@ -34,10 +65,12 @@ export default function PurchasesScreen() {
   const {
     statusFilter,
     searchQuery,
+    searchType,
     periodFilter,
     activeDetailsOrder,
     setStatusFilter,
     setSearchQuery,
+    setSearchType,
     setPeriodFilter,
     openDetailsModal,
     closeDetailsModal,
@@ -54,6 +87,7 @@ export default function PurchasesScreen() {
 
   const hasActiveFilters =
     Boolean(searchQuery.trim()) ||
+    searchType !== 'all' ||
     Boolean(periodFilter.preset && periodFilter.preset !== 'all');
 
   const handleRefresh = async () => {
@@ -161,22 +195,13 @@ export default function PurchasesScreen() {
             </View>
 
             <View className="flex-row items-center gap-2">
-              <View className="flex-1 h-11 bg-white rounded-xl border border-slate-200 px-3 flex-row items-center gap-2">
-                <Search size={16} color="#64748b" />
-                <TextInput
-                  value={searchQuery}
-                  onChangeText={setSearchQuery}
-                  placeholder="Buscar por número do pedido ou cliente..."
-                  placeholderTextColor="#94a3b8"
-                  className="flex-1 text-xs font-sans text-slate-900 py-0"
-                  returnKeyType="search"
-                />
-                {searchQuery ? (
-                  <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
-                    <X size={15} color="#94a3b8" />
-                  </Pressable>
-                ) : null}
-              </View>
+              <SearchFilterInput
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                selectedType={searchType}
+                onSelectType={setSearchType}
+                options={PURCHASE_SEARCH_OPTIONS}
+              />
 
               <Pressable
                 onPress={() => setPeriodOpen(true)}

@@ -15,6 +15,7 @@ import {
   SortDirection,
   ReceivableItem,
   BoletoDetails,
+  SearchType,
 } from '@/types/finance';
 import { ReceivableDetails } from '@/types/details';
 import { PurchaseOrderItem } from '@/types/purchases';
@@ -55,6 +56,34 @@ function parseScopeIds(accountId?: string): string[] {
     .split(',')
     .map((s) => s.trim())
     .filter((s) => s && !s.startsWith('group:'));
+}
+
+function matchesReceivableSearchType(
+  item: ReceivableItem,
+  query: string,
+  searchType: SearchType
+): boolean {
+  if (!query || searchType === 'all') return true;
+  const q = query.toLowerCase();
+  const qDigits = query.replace(/\D/g, '');
+
+  const matchField = (raw?: string | null): boolean => {
+    if (!raw) return false;
+    if (raw.toLowerCase().includes(q)) return true;
+    if (qDigits && raw.replace(/\D/g, '').includes(qDigits)) return true;
+    return false;
+  };
+
+  if (searchType === 'order_number') {
+    return matchField(item.orderNumber) || matchField(item.documentNumber);
+  }
+  if (searchType === 'invoice') {
+    return matchField(item.invoice?.number);
+  }
+  if (searchType === 'our_number') {
+    return matchField(item.boleto?.ourNumber);
+  }
+  return true;
 }
 
 export const financeService = {
@@ -134,6 +163,7 @@ export const financeService = {
     accounts?: ClientAccount[];
     status: ReceivableStatus;
     query?: string;
+    searchType?: SearchType;
     periodFilter?: PeriodFilter;
     sortBy?: SortField;
     sortOrder?: SortDirection;
@@ -143,11 +173,13 @@ export const financeService = {
     const page = params.page && params.page > 0 ? params.page : 1;
     const limit = params.limit && params.limit > 0 ? params.limit : 30;
     const accounts = params.accounts || [];
+    const trimmedQuery = params.query?.trim() || '';
+    const searchType: SearchType = params.searchType || 'all';
 
     const baseParams: ErpWebReceivablesQueryParams = {
       pagina: page,
       porPagina: limit,
-      busca: params.query?.trim() || undefined,
+      busca: trimmedQuery || undefined,
     };
 
     if (params.status === 'overdue') {
@@ -196,7 +228,9 @@ export const financeService = {
         .map(mapErpWebReceivableToItem);
       const uniqueMap = new Map<string, ReceivableItem>();
       mergedItems.forEach((item) => uniqueMap.set(item.id, item));
-      const allMapped = Array.from(uniqueMap.values());
+      const allMapped = Array.from(uniqueMap.values()).filter((item) =>
+        matchesReceivableSearchType(item, trimmedQuery, searchType)
+      );
 
       allMapped.sort((a, b) => {
         if (params.sortBy === 'totalAmount') {
@@ -234,12 +268,20 @@ export const financeService = {
     }
 
     const resp = await erpWebService.getAccountsReceivable(baseParams);
-    const mappedItems = (resp.items || []).map(mapErpWebReceivableToItem);
+    let mappedItems = (resp.items || []).map(mapErpWebReceivableToItem);
+    if (trimmedQuery && searchType !== 'all') {
+      mappedItems = mappedItems.filter((item) =>
+        matchesReceivableSearchType(item, trimmedQuery, searchType)
+      );
+    }
     registerReceivableCache(mappedItems);
 
     return {
       items: mappedItems,
-      totalCount: resp.total || mappedItems.length,
+      totalCount:
+        trimmedQuery && searchType !== 'all'
+          ? mappedItems.length
+          : resp.total || mappedItems.length,
       hasMore: resp.pagina < resp.paginas,
       nextCursor: resp.pagina < resp.paginas ? String(page + 1) : null,
     };

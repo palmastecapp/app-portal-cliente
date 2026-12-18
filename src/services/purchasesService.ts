@@ -40,8 +40,13 @@ export const purchasesService = {
         baseSaleParams.criadoAteUtc = `${params.periodFilter.endDate}T23:59:59Z`;
       }
 
-      const trimmedSearch = params.searchQuery?.trim();
-      if (trimmedSearch && /^\d+$/.test(trimmedSearch)) {
+      const trimmedSearch = params.searchQuery?.trim() || '';
+      const searchType = params.searchType || 'all';
+      if (
+        trimmedSearch &&
+        /^\d+$/.test(trimmedSearch) &&
+        (searchType === 'all' || searchType === 'order_number')
+      ) {
         const num = parseInt(trimmedSearch, 10);
         baseSaleParams.numeroDe = num;
         baseSaleParams.numeroAte = num;
@@ -94,12 +99,24 @@ export const purchasesService = {
         totalPages = resp.paginas || 1;
       }
 
-      if (trimmedSearch && !/^\d+$/.test(trimmedSearch)) {
+      if (trimmedSearch) {
         const q = trimmedSearch.toLowerCase();
-        items = items.filter(
-          (it) =>
-            it.clienteNome.toLowerCase().includes(q) || String(it.ordem).includes(q)
-        );
+        items = items.filter((it) => {
+          const matchOrder = String(it.ordem).toLowerCase().includes(q);
+          const matchClient = (it.clienteNome || '').toLowerCase().includes(q);
+          const matchSeller = (it.vendedorNome || '').toLowerCase().includes(q);
+          const matchProduct = (it.itens || []).some(
+            (prod) =>
+              (prod.descricao || '').toLowerCase().includes(q) ||
+              (prod.produtoCodigo || '').toLowerCase().includes(q)
+          );
+
+          if (searchType === 'order_number') return matchOrder;
+          if (searchType === 'product') return matchProduct;
+          if (searchType === 'seller') return matchSeller;
+          if (searchType === 'client') return matchClient;
+          return matchOrder || matchClient || matchSeller || matchProduct;
+        });
       }
 
       items = items.filter(

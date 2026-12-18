@@ -4,28 +4,54 @@ import {
   Pressable,
   RefreshControl,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
-import { ArrowUpDown, Calendar, Search, Wallet, X } from 'lucide-react-native';
+import { Calendar, Wallet } from 'lucide-react-native';
 import { PortalHeader } from '@/components/layout/PortalHeader';
 import { AccountScopeSheet } from '@/components/layout/AccountScopeSheet';
 import { PeriodFilterSheet } from '@/components/common/PeriodFilterSheet';
+import {
+  SearchFilterInput,
+  SearchFilterOption,
+} from '@/components/common/SearchFilterInput';
 import { FinanceSummaryRow } from '@/components/finance/FinanceSummaryRow';
 import { ReceivableCard } from '@/components/finance/ReceivableCard';
 import { ReceivableDetailsSheet } from '@/components/finance/ReceivableDetailsSheet';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useFinanceSummary, useReceivablesInfinite } from '@/hooks/useFinance';
 import { useFinanceStore } from '@/store/useFinanceStore';
-import { ReceivableStatus } from '@/types/finance';
+import { ReceivableStatus, SearchType } from '@/types/finance';
 import { cn } from '@/utils/cn';
 
 const STATUS_TABS: { id: ReceivableStatus; label: string }[] = [
   { id: 'all_open', label: 'Em Aberto' },
   { id: 'overdue', label: 'Vencidos' },
   { id: 'paid', label: 'Pagos' },
+];
+
+const FINANCE_SEARCH_OPTIONS: SearchFilterOption<SearchType>[] = [
+  {
+    value: 'all',
+    label: 'Todos (Inteligente)',
+    placeholder: 'Pesquisa inteligente',
+  },
+  {
+    value: 'order_number',
+    label: 'Pedido / Fatura',
+    placeholder: 'Pesquisar por pedido ou fatura',
+  },
+  {
+    value: 'invoice',
+    label: 'Nota Fiscal',
+    placeholder: 'Pesquisar por nota fiscal',
+  },
+  {
+    value: 'our_number',
+    label: 'Nosso Número',
+    placeholder: 'Pesquisar por nosso número',
+  },
 ];
 
 export default function FinanceDashboardScreen() {
@@ -36,14 +62,13 @@ export default function FinanceDashboardScreen() {
   const {
     statusFilter,
     searchQuery,
+    searchType,
     periodFilter,
-    sortField,
-    sortDirection,
     activeDetailsId,
     setStatusFilter,
     setSearchQuery,
+    setSearchType,
     setPeriodFilter,
-    setSorting,
     openDetailsModal,
     closeDetailsModal,
     resetFilters,
@@ -59,14 +84,12 @@ export default function FinanceDashboardScreen() {
 
   const totalCount = listQuery.data?.pages[0]?.totalCount ?? items.length;
   const hasActiveFilters =
-    Boolean(searchQuery.trim()) || periodFilter.preset !== 'all';
+    Boolean(searchQuery.trim()) ||
+    searchType !== 'all' ||
+    periodFilter.preset !== 'all';
 
   const handleRefresh = async () => {
     await Promise.all([summaryQuery.refetch(), listQuery.refetch()]);
-  };
-
-  const toggleSortDirection = () => {
-    setSorting(sortField, sortDirection === 'asc' ? 'desc' : 'asc');
   };
 
   return (
@@ -126,22 +149,13 @@ export default function FinanceDashboardScreen() {
               </View>
 
               <View className="flex-row items-center gap-2">
-                <View className="flex-1 h-11 bg-white rounded-xl border border-slate-200 px-3 flex-row items-center gap-2">
-                  <Search size={16} color="#64748b" />
-                  <TextInput
-                    value={searchQuery}
-                    onChangeText={setSearchQuery}
-                    placeholder="Buscar pedido, fatura ou nosso nº..."
-                    placeholderTextColor="#94a3b8"
-                    className="flex-1 text-xs font-sans text-slate-900 py-0"
-                    returnKeyType="search"
-                  />
-                  {searchQuery ? (
-                    <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
-                      <X size={15} color="#94a3b8" />
-                    </Pressable>
-                  ) : null}
-                </View>
+                <SearchFilterInput
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  selectedType={searchType}
+                  onSelectType={setSearchType}
+                  options={FINANCE_SEARCH_OPTIONS}
+                />
 
                 <Pressable
                   onPress={() => setPeriodOpen(true)}
@@ -156,16 +170,6 @@ export default function FinanceDashboardScreen() {
                     size={16}
                     color={periodFilter.preset !== 'all' ? '#2563eb' : '#475569'}
                   />
-                </Pressable>
-
-                <Pressable
-                  onPress={toggleSortDirection}
-                  className="h-11 px-3 rounded-xl border bg-white border-slate-200 items-center justify-center flex-row gap-1"
-                >
-                  <ArrowUpDown size={15} color="#475569" />
-                  <Text className="text-[11px] font-sans-semibold text-slate-700">
-                    {sortDirection === 'asc' ? '↑' : '↓'}
-                  </Text>
                 </Pressable>
               </View>
 

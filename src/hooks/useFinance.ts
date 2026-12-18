@@ -19,7 +19,7 @@ export function useFinanceSummary() {
 export function useReceivablesInfinite() {
   const { selectedAccountId, accounts, isAuthenticated } = useAuthStore();
   const environment = useEnvironmentStore((s) => s.environment);
-  const { statusFilter, searchQuery, periodFilter, sortField, sortDirection } =
+  const { statusFilter, searchQuery, searchType, periodFilter, sortField, sortDirection } =
     useFinanceStore();
 
   return useInfiniteQuery({
@@ -29,6 +29,7 @@ export function useReceivablesInfinite() {
       selectedAccountId,
       statusFilter,
       searchQuery,
+      searchType,
       periodFilter.preset,
       periodFilter.startDate,
       periodFilter.endDate,
@@ -42,6 +43,7 @@ export function useReceivablesInfinite() {
         accounts,
         status: statusFilter,
         query: searchQuery,
+        searchType,
         periodFilter,
         sortBy: sortField,
         sortOrder: sortDirection,
