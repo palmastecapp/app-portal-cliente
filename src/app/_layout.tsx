@@ -123,7 +123,7 @@ export default function RootLayout() {
               <Stack.Screen name="(tabs)" />
               <Stack.Screen
                 name="notifications"
-                options={{ presentation: 'modal' }}
+                options={{ presentation: 'transparentModal', animation: 'none' }}
               />
               <Stack.Screen name="documents/boleto/[id]" />
               <Stack.Screen name="documents/receipt/[id]" />

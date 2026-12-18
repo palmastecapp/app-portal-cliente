@@ -76,7 +76,11 @@ const PeriodFilterSheetContent: React.FC<Omit<PeriodFilterSheetProps, 'visible'>
   };
 
   return (
-        <ScrollView className="p-4" contentContainerStyle={{ gap: 16, paddingBottom: 12 }}>
+    <ScrollView
+      bounces={false}
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 20 }}
+    >
           <View className="gap-2">
             <Text className="text-xs font-sans-bold text-slate-500 uppercase tracking-wider">
               Atalhos Rápidos

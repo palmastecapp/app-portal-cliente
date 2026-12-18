@@ -1,64 +1,69 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { AlertTriangle, Bell, CheckCheck, Clock, Trash2, X } from 'lucide-react-native';
 import { useNotifications } from '@/hooks/useNotifications';
 import { useFinanceStore } from '@/store/useFinanceStore';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { cn } from '@/utils/cn';
 
 export default function NotificationsScreen() {
   const router = useRouter();
+  const [open, setOpen] = useState(true);
   const { notifications, isLoading, markAsRead, markAllAsRead, dismiss, clearAll } =
     useNotifications();
   const openDetailsModal = useFinanceStore((s) => s.openDetailsModal);
 
-  return (
-    <SafeAreaView className="flex-1 bg-slate-50">
-      <View className="bg-white border-b border-slate-200 px-4 py-3.5 flex-row items-center justify-between">
-        <View className="flex-row items-center gap-2">
-          <Bell size={18} color="#2563eb" />
-          <Text className="text-base font-sans-bold text-slate-900">Notificações</Text>
-        </View>
-        <View className="flex-row items-center gap-2">
-          {notifications.length > 0 ? (
-            <>
-              <Pressable
-                onPress={markAllAsRead}
-                className="p-2 rounded-lg bg-slate-100 active:bg-slate-200"
-                accessibilityLabel="Marcar todas como lidas"
-              >
-                <CheckCheck size={16} color="#2563eb" />
-              </Pressable>
-              <Pressable
-                onPress={clearAll}
-                className="p-2 rounded-lg bg-slate-100 active:bg-slate-200"
-                accessibilityLabel="Limpar notificações"
-              >
-                <Trash2 size={16} color="#64748b" />
-              </Pressable>
-            </>
-          ) : null}
-          <Pressable
-            onPress={() => router.back()}
-            className="p-2 rounded-lg bg-slate-100 active:bg-slate-200"
-            accessibilityLabel="Fechar"
-          >
-            <X size={18} color="#334155" />
-          </Pressable>
-        </View>
-      </View>
+  const handleClose = () => {
+    setOpen(false);
+    router.back();
+  };
 
+  return (
+    <BottomSheet
+      visible={open}
+      onClose={handleClose}
+      title="Notificações"
+      icon={<Bell size={18} color="#2563eb" />}
+      headerRight={
+        notifications.length > 0 ? (
+          <>
+            <Pressable
+              onPress={markAllAsRead}
+              className="p-1.5 rounded-lg bg-slate-100 active:bg-slate-200"
+              accessibilityLabel="Marcar todas como lidas"
+            >
+              <CheckCheck size={16} color="#2563eb" />
+            </Pressable>
+            <Pressable
+              onPress={clearAll}
+              className="p-1.5 rounded-lg bg-slate-100 active:bg-slate-200"
+              accessibilityLabel="Limpar notificações"
+            >
+              <Trash2 size={16} color="#64748b" />
+            </Pressable>
+          </>
+        ) : null
+      }
+    >
       {isLoading ? (
-        <View className="flex-1 items-center justify-center">
+        <View className="py-12 items-center justify-center">
           <ActivityIndicator size="large" color="#2563eb" />
+        </View>
+      ) : notifications.length === 0 ? (
+        <View className="p-4 pb-6">
+          <EmptyState
+            icon={<Bell size={24} color="#64748b" />}
+            title="Tudo em dia"
+            description="Não há alertas de vencimento ou atraso no momento."
+          />
         </View>
       ) : (
         <FlatList
           data={notifications}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={{ padding: 16, gap: 10 }}
+          contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: 20 }}
           renderItem={({ item }) => {
             const isOverdue = item.type === 'overdue';
             return (
@@ -67,7 +72,7 @@ export default function NotificationsScreen() {
                   markAsRead(item.id);
                   const targetId = item.receivableIds?.[0];
                   if (targetId) {
-                    router.back();
+                    handleClose();
                     openDetailsModal(targetId);
                   }
                 }}
@@ -112,15 +117,8 @@ export default function NotificationsScreen() {
               </Pressable>
             );
           }}
-          ListEmptyComponent={
-            <EmptyState
-              icon={<Bell size={24} color="#64748b" />}
-              title="Tudo em dia"
-              description="Não há alertas de vencimento ou atraso no momento."
-            />
-          }
         />
       )}
-    </SafeAreaView>
+    </BottomSheet>
   );
 }
