@@ -25,15 +25,27 @@ export const PortalHeader: React.FC<PortalHeaderProps> = ({
   const { unreadCount } = useNotifications();
 
   const isAdmin = user?.activeRole === 'admin' || user?.role === 'admin';
-  const selectedAccount = accounts.find((a) => a.id === selectedAccountId);
+  const selectedIds =
+    selectedAccountId && selectedAccountId !== 'all'
+      ? selectedAccountId
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
+  const selectedAccount =
+    selectedIds.length === 1
+      ? accounts.find((a) => a.id === selectedIds[0])
+      : undefined;
 
   const scopeLabel =
-    selectedAccountId === 'all'
+    selectedIds.length === 0
       ? isAdmin
         ? 'Todos os Cadastros'
         : accounts.length > 1
         ? `Todas (${accounts.length} contas)`
         : accounts[0]?.legalName || user?.name || 'Minha Conta'
+      : selectedIds.length > 1
+      ? `${selectedIds.length} clientes selecionados`
       : selectedAccount?.legalName || selectedAccount?.tradeName || 'Conta Selecionada';
 
   const canSwitchScope = isAdmin || accounts.length > 1;
