@@ -35,7 +35,10 @@ export const PurchaseDetailsSheet: React.FC<PurchaseDetailsSheetProps> = ({
       title={`Pedido #${fullOrder?.ordem ?? ''}`}
       subtitle={`${fullOrder?.empresaNome || 'PalmasTec'}${fullOrder?.dataOrdem ? ` • ${formatDate(fullOrder.dataOrdem)}` : ''}`}
     >
-        <ScrollView className="p-4" contentContainerStyle={{ gap: 12, paddingBottom: 16 }}>
+        <ScrollView
+          bounces={false}
+          contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 24 }}
+        >
           {fullOrder ? (
             <>
               <View className="bg-white rounded-2xl border border-slate-200 p-4 gap-2">

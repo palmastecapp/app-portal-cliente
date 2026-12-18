@@ -75,16 +75,16 @@ export const ReceivableDetailsSheet: React.FC<ReceivableDetailsSheetProps> = ({
           ? `${details.header.order.type === 'invoice' ? 'Fatura' : 'Pedido'} ${details.header.order.orderNumber} • Parcela ${details.installment.installmentNumber}`
           : undefined
       }
-      fullHeight
+      maxHeightPct={0.86}
     >
 
         {isLoading ? (
-          <View className="flex-1 items-center justify-center gap-2">
+          <View className="py-12 items-center justify-center gap-2">
             <ActivityIndicator size="large" color="#2563eb" />
             <Text className="text-xs font-sans text-slate-500">Carregando dados do ERP...</Text>
           </View>
         ) : isError || !details ? (
-          <View className="flex-1 items-center justify-center p-6 gap-3">
+          <View className="py-10 items-center justify-center px-6 gap-3">
             <Text className="text-sm font-sans-semibold text-slate-800 text-center">
               Não foi possível carregar os detalhes deste título.
             </Text>
@@ -125,7 +125,10 @@ export const ReceivableDetailsSheet: React.FC<ReceivableDetailsSheetProps> = ({
               ))}
             </View>
 
-            <ScrollView className="flex-1 p-4" contentContainerStyle={{ gap: 12, paddingBottom: 32 }}>
+            <ScrollView
+              bounces={false}
+              contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 24 }}
+            >
               {tab === 'parcela' ? (
                 <>
                   <View className="bg-white rounded-2xl border border-slate-200 p-4 gap-3">

@@ -1,16 +1,27 @@
+/* eslint-disable react-hooks/immutability */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Animated,
-  Easing,
   KeyboardAvoidingView,
   Modal,
-  PanResponder,
   Platform,
   Pressable,
   Text,
   View,
   useWindowDimensions,
 } from 'react-native';
+import {
+  Gesture,
+  GestureDetector,
+  GestureHandlerRootView,
+} from 'react-native-gesture-handler';
+import Animated, {
+  Easing,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X } from 'lucide-react-native';
 import { cn } from '@/utils/cn';
@@ -30,7 +41,7 @@ export interface BottomSheetProps {
 }
 
 const DISMISS_DISTANCE = 90;
-const DISMISS_VELOCITY = 0.8;
+const DISMISS_VELOCITY = 750;
 
 export const BottomSheet: React.FC<BottomSheetProps> = ({
   visible,
@@ -49,139 +60,114 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   const { height: windowHeight } = useWindowDimensions();
   const maxHeightPx = Math.round(windowHeight * maxHeightPct);
 
-  const [backdropOpacity] = useState(() => new Animated.Value(0));
-  const [translateY] = useState(() => new Animated.Value(windowHeight));
   const [rendered, setRendered] = useState(visible);
-
   if (visible && !rendered) {
     setRendered(true);
   }
 
+  const backdropOpacity = useSharedValue(0);
+  const translateY = useSharedValue(windowHeight);
   const isClosingRef = useRef(false);
   const onCloseRef = useRef(onClose);
-  const windowHeightRef = useRef(windowHeight);
 
   useEffect(() => {
     onCloseRef.current = onClose;
-    windowHeightRef.current = windowHeight;
   });
+
+  const finishClose = useCallback((notifyParent: boolean) => {
+    isClosingRef.current = false;
+    setRendered(false);
+    if (notifyParent) {
+      onCloseRef.current();
+    }
+  }, []);
 
   const runCloseAnimation = useCallback(
     (notifyParent: boolean) => {
       if (isClosingRef.current) return;
       isClosingRef.current = true;
-      Animated.parallel([
-        Animated.timing(backdropOpacity, {
-          toValue: 0,
-          duration: 180,
-          easing: Easing.in(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(translateY, {
-          toValue: windowHeightRef.current,
+      backdropOpacity.value = withTiming(0, {
+        duration: 180,
+        easing: Easing.in(Easing.ease),
+      });
+      translateY.value = withTiming(
+        windowHeight,
+        {
           duration: 220,
           easing: Easing.in(Easing.cubic),
-          useNativeDriver: true,
-        }),
-      ]).start(() => {
-        setRendered(false);
-        isClosingRef.current = false;
-        if (notifyParent) {
-          onCloseRef.current();
+        },
+        (finished) => {
+          if (finished) {
+            runOnJS(finishClose)(notifyParent);
+          }
         }
-      });
+      );
     },
-    [backdropOpacity, translateY]
+    [backdropOpacity, translateY, windowHeight, finishClose]
   );
 
   useEffect(() => {
     if (visible) {
       isClosingRef.current = false;
-      backdropOpacity.setValue(0);
-      translateY.setValue(windowHeightRef.current);
-      const id = requestAnimationFrame(() => {
-        Animated.parallel([
-          Animated.timing(backdropOpacity, {
-            toValue: 1,
-            duration: 240,
-            easing: Easing.out(Easing.ease),
-            useNativeDriver: true,
-          }),
-          Animated.timing(translateY, {
-            toValue: 0,
-            duration: 280,
-            easing: Easing.out(Easing.cubic),
-            useNativeDriver: true,
-          }),
-        ]).start();
+      backdropOpacity.value = 0;
+      translateY.value = windowHeight;
+      backdropOpacity.value = withTiming(1, {
+        duration: 240,
+        easing: Easing.out(Easing.ease),
       });
-      return () => cancelAnimationFrame(id);
+      translateY.value = withTiming(0, {
+        duration: 280,
+        easing: Easing.out(Easing.cubic),
+      });
+      return;
     }
 
     if (rendered) {
       runCloseAnimation(false);
     }
-    return undefined;
-  }, [visible, rendered, backdropOpacity, translateY, runCloseAnimation]);
+  }, [visible, rendered, windowHeight, backdropOpacity, translateY, runCloseAnimation]);
 
   const handleRequestClose = useCallback(() => {
     runCloseAnimation(true);
   }, [runCloseAnimation]);
 
-  const panResponder = useMemo(
+  const panGesture = useMemo(
     () =>
-      // eslint-disable-next-line react-hooks/refs -- callbacks só executam durante gestos, nunca no render
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => false,
-        onMoveShouldSetPanResponder: (_, gesture) =>
-          gesture.dy > 4 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
-        onMoveShouldSetPanResponderCapture: (_, gesture) =>
-          gesture.dy > 8 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderMove: (_, gesture) => {
-          if (gesture.dy >= 0) {
-            translateY.setValue(gesture.dy);
-            const ratio = Math.max(0, 1 - gesture.dy / (windowHeight * 0.6));
-            backdropOpacity.setValue(ratio);
-          }
-        },
-        onPanResponderRelease: (_, gesture) => {
-          if (gesture.dy > DISMISS_DISTANCE || gesture.vy > DISMISS_VELOCITY) {
-            runCloseAnimation(true);
+      Gesture.Pan()
+        .activeOffsetY(6)
+        .failOffsetX([-24, 24])
+        .onUpdate((event) => {
+          const dy = Math.max(0, event.translationY);
+          translateY.value = dy;
+          const progress = Math.min(1, dy / (windowHeight * 0.55));
+          backdropOpacity.value = 1 - progress;
+        })
+        // eslint-disable-next-line react-hooks/refs -- executado apenas na UI thread ao finalizar o gesto
+        .onEnd((event) => {
+          if (
+            event.translationY > DISMISS_DISTANCE ||
+            event.velocityY > DISMISS_VELOCITY
+          ) {
+            runOnJS(runCloseAnimation)(true);
           } else {
-            Animated.parallel([
-              Animated.spring(translateY, {
-                toValue: 0,
-                useNativeDriver: true,
-                bounciness: 0,
-                speed: 20,
-              }),
-              Animated.timing(backdropOpacity, {
-                toValue: 1,
-                duration: 160,
-                useNativeDriver: true,
-              }),
-            ]).start();
+            translateY.value = withSpring(0, {
+              damping: 26,
+              stiffness: 280,
+              mass: 0.8,
+            });
+            backdropOpacity.value = withTiming(1, { duration: 150 });
           }
-        },
-        onPanResponderTerminate: () => {
-          Animated.parallel([
-            Animated.spring(translateY, {
-              toValue: 0,
-              useNativeDriver: true,
-              bounciness: 0,
-              speed: 20,
-            }),
-            Animated.timing(backdropOpacity, {
-              toValue: 1,
-              duration: 160,
-              useNativeDriver: true,
-            }),
-          ]).start();
-        },
-      }),
-    [backdropOpacity, translateY, runCloseAnimation, windowHeight]
+        }),
+    [backdropOpacity, translateY, windowHeight, runCloseAnimation]
   );
+
+  const backdropStyle = useAnimatedStyle(() => ({
+    opacity: backdropOpacity.value,
+  }));
+
+  const sheetStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: translateY.value }],
+  }));
 
   if (!rendered) return null;
 
@@ -193,87 +179,93 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
       statusBarTranslucent
       onRequestClose={handleRequestClose}
     >
-      <View className="flex-1 justify-end">
-        {/* Fundo translúcido com fade suave independente do slide do drawer */}
-        <Animated.View
-          style={{ opacity: backdropOpacity }}
-          className="absolute inset-0 bg-slate-900/50"
-        >
-          <Pressable
-            className="flex-1"
-            onPress={handleRequestClose}
-            accessibilityLabel="Fechar painel"
-          />
-        </Animated.View>
-
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          className="w-full justify-end"
-          pointerEvents="box-none"
-        >
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <View className="flex-1 justify-end">
+          {/* Fundo translúcido com fade suave independente do slide do drawer */}
           <Animated.View
-            style={{
-              maxHeight: maxHeightPx,
-              height: fullHeight ? maxHeightPx : undefined,
-              paddingBottom: Math.max(insets.bottom, 12),
-              transform: [{ translateY }],
-            }}
-            className="w-full bg-slate-50 rounded-t-2xl border-t border-slate-200 overflow-hidden shadow-2xl"
+            style={backdropStyle}
+            className="absolute inset-0 bg-slate-900/50"
           >
-            {/* Área arrastável (Drag Handle + Cabeçalho) */}
-            <View {...panResponder.panHandlers} className="bg-white shrink-0">
-              <View className="items-center pt-2.5 pb-1">
-                <View className="w-12 h-1.5 rounded-full bg-slate-300" />
-              </View>
-
-              {!hideHeader ? (
-                <View className="border-b border-slate-200 px-4 pt-1.5 pb-3 flex-row items-center justify-between">
-                  <View className="flex-row items-center gap-2.5 flex-1 pr-3">
-                    {icon ? <View>{icon}</View> : null}
-                    <View className="flex-1">
-                      {title ? (
-                        <Text
-                          className="text-base font-sans-bold text-slate-900"
-                          numberOfLines={1}
-                        >
-                          {title}
-                        </Text>
-                      ) : null}
-                      {subtitle ? (
-                        <Text
-                          className="text-xs font-sans text-slate-500 mt-0.5"
-                          numberOfLines={1}
-                        >
-                          {subtitle}
-                        </Text>
-                      ) : null}
-                    </View>
-                  </View>
-
-                  <View className="flex-row items-center gap-2">
-                    {headerRight}
-                    <Pressable
-                      onPress={handleRequestClose}
-                      hitSlop={10}
-                      className="p-1.5 rounded-lg bg-slate-100 active:bg-slate-200"
-                      accessibilityLabel="Fechar"
-                    >
-                      <X size={18} color="#475569" />
-                    </Pressable>
-                  </View>
-                </View>
-              ) : null}
-            </View>
-
-            <View
-              style={fullHeight ? { flex: 1 } : { flexShrink: 1 }}
-              className={cn(contentClassName)}
-            >
-              {children}
-            </View>
+            <Pressable
+              className="flex-1"
+              onPress={handleRequestClose}
+              accessibilityLabel="Fechar painel"
+            />
           </Animated.View>
-        </KeyboardAvoidingView>
-      </View>
+
+          <KeyboardAvoidingView
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            className="w-full justify-end"
+            pointerEvents="box-none"
+          >
+            <Animated.View
+              style={[
+                {
+                  maxHeight: maxHeightPx,
+                  height: fullHeight ? maxHeightPx : undefined,
+                  paddingBottom: Math.max(insets.bottom, 12),
+                },
+                sheetStyle,
+              ]}
+              className="w-full bg-slate-50 rounded-t-2xl border-t border-slate-200 overflow-hidden shadow-2xl"
+            >
+              {/* Área arrastável (Drag Handle + Cabeçalho) com gesto nativo RNGH */}
+              <GestureDetector gesture={panGesture}>
+                <View className="bg-white shrink-0">
+                  <View className="items-center pt-2.5 pb-1.5">
+                    <View className="w-12 h-1.5 rounded-full bg-slate-300" />
+                  </View>
+
+                  {!hideHeader ? (
+                    <View className="border-b border-slate-200 px-4 pt-1 pb-3 flex-row items-center justify-between">
+                      <View className="flex-row items-center gap-2.5 flex-1 pr-3">
+                        {icon ? <View>{icon}</View> : null}
+                        <View className="flex-1">
+                          {title ? (
+                            <Text
+                              className="text-base font-sans-bold text-slate-900"
+                              numberOfLines={1}
+                            >
+                              {title}
+                            </Text>
+                          ) : null}
+                          {subtitle ? (
+                            <Text
+                              className="text-xs font-sans text-slate-500 mt-0.5"
+                              numberOfLines={1}
+                            >
+                              {subtitle}
+                            </Text>
+                          ) : null}
+                        </View>
+                      </View>
+
+                      <View className="flex-row items-center gap-2">
+                        {headerRight}
+                        <Pressable
+                          onPress={handleRequestClose}
+                          hitSlop={10}
+                          className="p-1.5 rounded-lg bg-slate-100 active:bg-slate-200"
+                          accessibilityLabel="Fechar"
+                        >
+                          <X size={18} color="#475569" />
+                        </Pressable>
+                      </View>
+                    </View>
+                  ) : null}
+                </View>
+              </GestureDetector>
+
+              <View
+                style={fullHeight ? { flex: 1 } : { flexShrink: 1 }}
+                className={cn(contentClassName)}
+              >
+                {children}
+              </View>
+            </Animated.View>
+          </KeyboardAvoidingView>
+        </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 };
