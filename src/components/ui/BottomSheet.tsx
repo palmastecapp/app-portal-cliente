@@ -1,6 +1,7 @@
-/* eslint-disable react-hooks/immutability */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -14,14 +15,6 @@ import {
   GestureDetector,
   GestureHandlerRootView,
 } from 'react-native-gesture-handler';
-import Animated, {
-  Easing,
-  runOnJS,
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X } from 'lucide-react-native';
 import { cn } from '@/utils/cn';
@@ -60,72 +53,80 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   const { height: windowHeight } = useWindowDimensions();
   const maxHeightPx = Math.round(windowHeight * maxHeightPct);
 
+  const [backdropOpacity] = useState(() => new Animated.Value(0));
+  const [translateY] = useState(() => new Animated.Value(windowHeight));
   const [rendered, setRendered] = useState(visible);
+
   if (visible && !rendered) {
     setRendered(true);
   }
 
-  const backdropOpacity = useSharedValue(0);
-  const translateY = useSharedValue(windowHeight);
   const isClosingRef = useRef(false);
   const onCloseRef = useRef(onClose);
+  const windowHeightRef = useRef(windowHeight);
 
   useEffect(() => {
     onCloseRef.current = onClose;
+    windowHeightRef.current = windowHeight;
   });
-
-  const finishClose = useCallback((notifyParent: boolean) => {
-    isClosingRef.current = false;
-    setRendered(false);
-    if (notifyParent) {
-      onCloseRef.current();
-    }
-  }, []);
 
   const runCloseAnimation = useCallback(
     (notifyParent: boolean) => {
       if (isClosingRef.current) return;
       isClosingRef.current = true;
-      backdropOpacity.value = withTiming(0, {
-        duration: 180,
-        easing: Easing.in(Easing.ease),
-      });
-      translateY.value = withTiming(
-        windowHeight,
-        {
+      Animated.parallel([
+        Animated.timing(backdropOpacity, {
+          toValue: 0,
+          duration: 180,
+          easing: Easing.in(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(translateY, {
+          toValue: windowHeightRef.current,
           duration: 220,
           easing: Easing.in(Easing.cubic),
-        },
-        (finished) => {
-          if (finished) {
-            runOnJS(finishClose)(notifyParent);
-          }
+          useNativeDriver: true,
+        }),
+      ]).start(() => {
+        isClosingRef.current = false;
+        setRendered(false);
+        if (notifyParent) {
+          onCloseRef.current();
         }
-      );
+      });
     },
-    [backdropOpacity, translateY, windowHeight, finishClose]
+    [backdropOpacity, translateY]
   );
 
   useEffect(() => {
     if (visible) {
       isClosingRef.current = false;
-      backdropOpacity.value = 0;
-      translateY.value = windowHeight;
-      backdropOpacity.value = withTiming(1, {
-        duration: 240,
-        easing: Easing.out(Easing.ease),
+      backdropOpacity.setValue(0);
+      translateY.setValue(windowHeightRef.current);
+      const id = requestAnimationFrame(() => {
+        Animated.parallel([
+          Animated.timing(backdropOpacity, {
+            toValue: 1,
+            duration: 240,
+            easing: Easing.out(Easing.ease),
+            useNativeDriver: true,
+          }),
+          Animated.timing(translateY, {
+            toValue: 0,
+            duration: 280,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+        ]).start();
       });
-      translateY.value = withTiming(0, {
-        duration: 280,
-        easing: Easing.out(Easing.cubic),
-      });
-      return;
+      return () => cancelAnimationFrame(id);
     }
 
     if (rendered) {
       runCloseAnimation(false);
     }
-  }, [visible, rendered, windowHeight, backdropOpacity, translateY, runCloseAnimation]);
+    return undefined;
+  }, [visible, rendered, backdropOpacity, translateY, runCloseAnimation]);
 
   const handleRequestClose = useCallback(() => {
     runCloseAnimation(true);
@@ -134,40 +135,41 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   const panGesture = useMemo(
     () =>
       Gesture.Pan()
+        .runOnJS(true)
         .activeOffsetY(6)
         .failOffsetX([-24, 24])
+        // eslint-disable-next-line react-hooks/refs -- executado apenas durante o gesto
         .onUpdate((event) => {
           const dy = Math.max(0, event.translationY);
-          translateY.value = dy;
-          const progress = Math.min(1, dy / (windowHeight * 0.55));
-          backdropOpacity.value = 1 - progress;
+          translateY.setValue(dy);
+          const progress = Math.min(1, dy / (windowHeightRef.current * 0.55));
+          backdropOpacity.setValue(1 - progress);
         })
-        // eslint-disable-next-line react-hooks/refs -- executado apenas na UI thread ao finalizar o gesto
+        // eslint-disable-next-line react-hooks/refs -- executado apenas ao finalizar o gesto
         .onEnd((event) => {
           if (
             event.translationY > DISMISS_DISTANCE ||
             event.velocityY > DISMISS_VELOCITY
           ) {
-            runOnJS(runCloseAnimation)(true);
+            runCloseAnimation(true);
           } else {
-            translateY.value = withSpring(0, {
-              damping: 26,
-              stiffness: 280,
-              mass: 0.8,
-            });
-            backdropOpacity.value = withTiming(1, { duration: 150 });
+            Animated.parallel([
+              Animated.spring(translateY, {
+                toValue: 0,
+                useNativeDriver: true,
+                bounciness: 0,
+                speed: 22,
+              }),
+              Animated.timing(backdropOpacity, {
+                toValue: 1,
+                duration: 150,
+                useNativeDriver: true,
+              }),
+            ]).start();
           }
         }),
-    [backdropOpacity, translateY, windowHeight, runCloseAnimation]
+    [backdropOpacity, translateY, runCloseAnimation]
   );
-
-  const backdropStyle = useAnimatedStyle(() => ({
-    opacity: backdropOpacity.value,
-  }));
-
-  const sheetStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: translateY.value }],
-  }));
 
   if (!rendered) return null;
 
@@ -183,7 +185,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
         <View className="flex-1 justify-end">
           {/* Fundo translúcido com fade suave independente do slide do drawer */}
           <Animated.View
-            style={backdropStyle}
+            style={{ opacity: backdropOpacity }}
             className="absolute inset-0 bg-slate-900/50"
           >
             <Pressable
@@ -199,14 +201,12 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
             pointerEvents="box-none"
           >
             <Animated.View
-              style={[
-                {
-                  maxHeight: maxHeightPx,
-                  height: fullHeight ? maxHeightPx : undefined,
-                  paddingBottom: Math.max(insets.bottom, 12),
-                },
-                sheetStyle,
-              ]}
+              style={{
+                maxHeight: maxHeightPx,
+                height: fullHeight ? maxHeightPx : undefined,
+                paddingBottom: Math.max(insets.bottom, 12),
+                transform: [{ translateY }],
+              }}
               className="w-full bg-slate-50 rounded-t-2xl border-t border-slate-200 overflow-hidden shadow-2xl"
             >
               {/* Área arrastável (Drag Handle + Cabeçalho) com gesto nativo RNGH */}
