@@ -1,7 +1,7 @@
 {
   "name": "app-portal-cliente",
-  "version": "0.1.0",
-  "androidVersionCode": 1,
+  "version": "0.2.0",
+  "androidVersionCode": 2,
   "description": "Portal do Cliente PalmasTec (iOS e Android) integrado ao ERP Web HSoft via portal-bff",
   "main": "expo-router/entry",
   "scripts": {
