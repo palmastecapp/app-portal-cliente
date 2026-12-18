@@ -58,6 +58,57 @@ export function getDaysDifference(targetDate: Date | string, baseDate: Date | st
   return Math.round(diffTime / (1000 * 60 * 60 * 24));
 }
 
+export const MONTH_NAMES = [
+  'Janeiro',
+  'Fevereiro',
+  'Março',
+  'Abril',
+  'Maio',
+  'Junho',
+  'Julho',
+  'Agosto',
+  'Setembro',
+  'Outubro',
+  'Novembro',
+  'Dezembro',
+];
+
+export const WEEKDAY_NAMES = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+export interface CalendarDay {
+  date: Date;
+  isoString: string;
+  dayNumber: number;
+  isCurrentMonth: boolean;
+  isToday: boolean;
+}
+
+export function getCalendarDaysForMonth(year: number, month: number): CalendarDay[] {
+  const todayISO = formatDateToISO(new Date());
+  const firstDayOfMonth = new Date(year, month, 1);
+  const startingDayOfWeek = firstDayOfMonth.getDay();
+  const startDate = new Date(year, month, 1 - startingDayOfWeek);
+  const days: CalendarDay[] = [];
+
+  for (let i = 0; i < 42; i++) {
+    const current = new Date(
+      startDate.getFullYear(),
+      startDate.getMonth(),
+      startDate.getDate() + i
+    );
+    const isoString = formatDateToISO(current);
+    days.push({
+      date: current,
+      isoString,
+      dayNumber: current.getDate(),
+      isCurrentMonth: current.getMonth() === month,
+      isToday: isoString === todayISO,
+    });
+  }
+
+  return days;
+}
+
 export interface PresetOption {
   label: string;
   value: PeriodPreset;
@@ -75,14 +126,17 @@ export function getPresetOptions(): PresetOption[] {
 
   return [
     {
-      label: 'Todos os períodos',
-      value: 'all',
-      getRange: () => ({ startDate: undefined, endDate: undefined }),
-    },
-    {
       label: 'Hoje',
       value: 'today',
       getRange: () => ({ startDate: todayISO, endDate: todayISO }),
+    },
+    {
+      label: 'Ontem',
+      value: 'yesterday',
+      getRange: () => {
+        const y = getDayOffsetISO(-1);
+        return { startDate: y, endDate: y };
+      },
     },
     {
       label: 'Esta semana',
@@ -90,6 +144,17 @@ export function getPresetOptions(): PresetOption[] {
       getRange: () => {
         const day = now.getDay();
         const diffToMonday = day === 0 ? -6 : 1 - day;
+        const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday);
+        const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+        return { startDate: formatDateToISO(monday), endDate: formatDateToISO(sunday) };
+      },
+    },
+    {
+      label: 'Semana anterior',
+      value: 'last_week',
+      getRange: () => {
+        const day = now.getDay();
+        const diffToMonday = (day === 0 ? -6 : 1 - day) - 7;
         const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday);
         const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
         return { startDate: formatDateToISO(monday), endDate: formatDateToISO(sunday) };

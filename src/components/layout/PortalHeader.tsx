@@ -1,11 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
 import { Bell, Building2, ChevronDown, FlaskConical } from 'lucide-react-native';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useEnvironmentStore } from '@/store/useEnvironmentStore';
 import { useNotifications } from '@/hooks/useNotifications';
+import { NotificationsSheet } from './NotificationsSheet';
 
 interface PortalHeaderProps {
   title: string;
@@ -19,7 +19,7 @@ export const PortalHeader: React.FC<PortalHeaderProps> = ({
   showScopeSelector = true,
 }) => {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const { user, accounts, selectedAccountId } = useAuthStore();
   const environment = useEnvironmentStore((s) => s.environment);
   const { unreadCount } = useNotifications();
@@ -86,7 +86,7 @@ export const PortalHeader: React.FC<PortalHeaderProps> = ({
         </View>
 
         <Pressable
-          onPress={() => router.push('/notifications')}
+          onPress={() => setNotificationsOpen(true)}
           className="w-10 h-10 rounded-xl bg-slate-50 border border-slate-200 items-center justify-center relative active:bg-slate-100"
           accessibilityLabel="Notificações"
         >
@@ -100,6 +100,11 @@ export const PortalHeader: React.FC<PortalHeaderProps> = ({
           ) : null}
         </Pressable>
       </View>
+
+      <NotificationsSheet
+        visible={notificationsOpen}
+        onClose={() => setNotificationsOpen(false)}
+      />
     </View>
   );
 };

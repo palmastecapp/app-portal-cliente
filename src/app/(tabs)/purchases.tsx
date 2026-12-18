@@ -241,6 +241,7 @@ export default function PurchasesScreen() {
       <AccountScopeSheet visible={scopeOpen} onClose={() => setScopeOpen(false)} />
       <PeriodFilterSheet
         visible={periodOpen}
+        title="Filtrar por Período"
         value={{
           preset: periodFilter.preset || 'all',
           startDate: periodFilter.startDate || undefined,
