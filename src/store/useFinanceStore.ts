@@ -15,6 +15,7 @@ interface FinanceState {
   periodFilter: PeriodFilter;
   sortField: SortField;
   sortDirection: SortDirection;
+  selectedIds: string[];
   activeDetailsId: string | null;
   activeBoletoItem: ReceivableItem | null;
   activeReceiptItem: ReceivableItem | null;
@@ -24,6 +25,8 @@ interface FinanceState {
   setSearchType: (type: SearchType) => void;
   setPeriodFilter: (period: PeriodFilter) => void;
   setSorting: (field: SortField, direction: SortDirection) => void;
+  toggleSelect: (id: string) => void;
+  clearSelection: () => void;
   openDetailsModal: (id: string) => void;
   closeDetailsModal: () => void;
   openBoletoModal: (item: ReceivableItem) => void;
@@ -40,6 +43,7 @@ export const useFinanceStore = create<FinanceState>((set) => ({
   periodFilter: { preset: 'all' },
   sortField: 'dueDate',
   sortDirection: 'asc',
+  selectedIds: [],
   activeDetailsId: null,
   activeBoletoItem: null,
   activeReceiptItem: null,
@@ -54,6 +58,16 @@ export const useFinanceStore = create<FinanceState>((set) => ({
   setSearchType: (searchType) => set({ searchType }),
   setPeriodFilter: (periodFilter) => set({ periodFilter }),
   setSorting: (sortField, sortDirection) => set({ sortField, sortDirection }),
+  toggleSelect: (id) =>
+    set((state) => {
+      const exists = state.selectedIds.includes(id);
+      return {
+        selectedIds: exists
+          ? state.selectedIds.filter((itemId) => itemId !== id)
+          : [...state.selectedIds, id],
+      };
+    }),
+  clearSelection: () => set({ selectedIds: [] }),
   openDetailsModal: (activeDetailsId) => set({ activeDetailsId }),
   closeDetailsModal: () => set({ activeDetailsId: null }),
   openBoletoModal: (activeBoletoItem) => set({ activeBoletoItem }),

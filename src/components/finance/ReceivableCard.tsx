@@ -1,111 +1,189 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Barcode, CheckCircle2, ChevronRight, FileText } from 'lucide-react-native';
+import { Barcode, Check, CheckCircle2, Eye } from 'lucide-react-native';
 import { ReceivableItem } from '@/types/finance';
-import { formatCurrency, formatDate, formatDaysOverdue } from '@/utils/formatters';
+import { formatCurrency, formatDate } from '@/utils/formatters';
 import { hasBoletoAvailable } from '@/utils/documentAvailability';
-import { Badge } from '@/components/ui/Badge';
+import { FEATURES } from '@/constants/features';
 import { cn } from '@/utils/cn';
 
 interface ReceivableCardProps {
   item: ReceivableItem;
+  isSelected?: boolean;
+  onToggleSelect?: (id: string) => void;
   onOpenDetails: (id: string) => void;
   onOpenBoleto: (item: ReceivableItem) => void;
   onOpenReceipt: (item: ReceivableItem) => void;
 }
 
 export const ReceivableCard: React.FC<ReceivableCardProps> = React.memo(
-  ({ item, onOpenDetails, onOpenBoleto, onOpenReceipt }) => {
+  ({
+    item,
+    isSelected = false,
+    onToggleSelect,
+    onOpenDetails,
+    onOpenBoleto,
+    onOpenReceipt,
+  }) => {
     const isPaid = item.status === 'paid';
     const isOverdue = item.status === 'overdue';
     const isToday = !isPaid && item.daysOverdue === 0;
     const hasBoleto = hasBoletoAvailable(item);
-    const delayBadge = formatDaysOverdue(item.daysOverdue);
-    const docLabel = item.documentType === 'invoice' ? 'Fat.' : 'Ped.';
     const docNumber = item.documentNumber || item.orderNumber || item.id;
+    const canSelect = item.canPay && !isPaid && Boolean(onToggleSelect);
 
     return (
       <Pressable
         onPress={() => onOpenDetails(item.id)}
         className={cn(
-          'bg-white rounded-2xl border p-3.5 gap-2.5 active:bg-slate-50',
-          isOverdue
-            ? 'border-rose-200 bg-rose-50/15'
-            : isToday
-            ? 'border-amber-200 bg-amber-50/15'
-            : 'border-slate-200'
+          'bg-white rounded-xl border p-3 gap-2.5 shadow-xs active:bg-slate-50',
+          isSelected ? 'border-brand-500 bg-brand-50/20' : 'border-slate-200'
         )}
       >
         <View className="flex-row items-center justify-between gap-2">
-          <View className="flex-row items-center gap-1.5 flex-1">
-            <Text className="text-xs font-mono-medium text-slate-900">
-              {docLabel} {docNumber}
-            </Text>
-            <Text className="text-slate-300">•</Text>
-            <Text className="text-xs font-sans-semibold text-slate-700 flex-1" numberOfLines={1}>
-              {item.company.name}
-            </Text>
+          <View className="flex-row items-center gap-2 flex-1 min-w-0">
+            <Pressable
+              disabled={!canSelect}
+              onPress={(e) => {
+                e.stopPropagation();
+                onToggleSelect?.(item.id);
+              }}
+              hitSlop={6}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: isSelected, disabled: !canSelect }}
+              accessibilityLabel={`Selecionar ${item.documentType === 'invoice' ? 'fatura' : 'pedido'} ${docNumber}`}
+              className={cn(
+                'w-5 h-5 rounded border items-center justify-center shrink-0',
+                isSelected
+                  ? 'bg-brand-600 border-brand-600'
+                  : canSelect
+                  ? 'bg-white border-slate-300'
+                  : 'bg-slate-100 border-slate-200 opacity-50'
+              )}
+            >
+              {isSelected ? <Check size={12} color="#ffffff" strokeWidth={3} /> : null}
+            </Pressable>
+
+            <View className="flex-row items-center gap-1.5 flex-1 min-w-0">
+              <Text
+                className={cn(
+                  'font-numeric-bold text-xs shrink-0',
+                  isOverdue
+                    ? 'text-red-700'
+                    : isToday
+                    ? 'text-amber-700'
+                    : isPaid
+                    ? 'text-slate-600'
+                    : 'text-slate-900'
+                )}
+              >
+                {docNumber}
+              </Text>
+
+              {item.documentType === 'invoice' ? (
+                <View className="w-4 h-4 rounded border border-slate-200 items-center justify-center shrink-0">
+                  <Text className="text-[9px] font-sans-bold text-slate-400 leading-none">
+                    F
+                  </Text>
+                </View>
+              ) : null}
+
+              <Text className="text-slate-400 text-xs shrink-0">-</Text>
+              <Text
+                className="text-xs font-sans-semibold text-slate-700 flex-1"
+                numberOfLines={1}
+              >
+                {item.company.name}
+              </Text>
+            </View>
           </View>
 
-          {isPaid ? (
-            <Badge variant="success">Pago</Badge>
-          ) : isOverdue ? (
-            <Badge variant="danger">{delayBadge.label}</Badge>
-          ) : isToday ? (
-            <Badge variant="warning">Hoje</Badge>
-          ) : (
-            <Badge variant="neutral">A Vencer</Badge>
-          )}
-        </View>
-
-        {item.clientName ? (
-          <Text className="text-xs font-sans text-slate-500" numberOfLines={1}>
-            {item.clientName}
-          </Text>
-        ) : null}
-
-        <View className="flex-row items-end justify-between pt-0.5">
-          <View className="gap-0.5">
-            <Text className="text-[11px] font-sans text-slate-500">
-              {isPaid ? 'Pago em' : 'Vencimento'}{' '}
-              <Text className="font-numeric text-slate-700">
-                {formatDate(isPaid && item.paidAt ? item.paidAt : item.dueDate)}
-              </Text>
-              {' • '}Parc. <Text className="font-numeric text-slate-700">{item.installment}</Text>
-            </Text>
-
-            {!isPaid && (item.penaltyAmount > 0 || item.interestAmount > 0) ? (
-              <Text className="text-[11px] font-numeric text-rose-600">
-                Multa/Juros: {formatCurrency((item.penaltyAmount || 0) + (item.interestAmount || 0))}
-              </Text>
+          <View className="flex-row items-center gap-1 shrink-0">
+            {!isPaid && hasBoleto ? (
+              <Pressable
+                onPress={(e) => {
+                  e.stopPropagation();
+                  onOpenBoleto(item);
+                }}
+                hitSlop={4}
+                accessibilityRole="button"
+                accessibilityLabel="Visualizar boleto"
+                className="w-7 h-7 rounded-md border border-slate-200 bg-slate-50 items-center justify-center active:bg-emerald-50"
+              >
+                <Barcode size={14} color="#059669" />
+              </Pressable>
             ) : null}
-          </View>
 
-          <Text
-            className={cn(
-              'text-base font-numeric-bold',
-              isPaid ? 'text-emerald-700' : isOverdue ? 'text-rose-700' : 'text-slate-900'
-            )}
-          >
-            {formatCurrency(isPaid ? item.paidAmount ?? item.totalAmount : item.totalAmount)}
-          </Text>
-        </View>
-
-        <View className="flex-row items-center justify-end gap-2 pt-2 border-t border-slate-100">
-          {!isPaid && hasBoleto ? (
             <Pressable
               onPress={(e) => {
                 e.stopPropagation();
-                onOpenBoleto(item);
+                onOpenDetails(item.id);
               }}
-              className="flex-row items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 active:bg-emerald-100"
+              hitSlop={4}
+              accessibilityRole="button"
+              accessibilityLabel="Visualizar detalhes"
+              className="w-7 h-7 rounded-md border border-slate-200 bg-slate-50 items-center justify-center active:bg-indigo-50"
             >
-              <Barcode size={15} color="#059669" />
-              <Text className="text-xs font-sans-semibold text-emerald-700">
-                Ver Boleto
-              </Text>
+              <Eye size={14} color="#4f46e5" />
             </Pressable>
-          ) : null}
+          </View>
+        </View>
+
+        <View className="flex-row justify-between py-1.5 px-2.5 bg-slate-50 rounded-md border border-slate-100">
+          <View>
+            <Text className="text-[10px] uppercase font-sans-semibold text-slate-400 tracking-wider">
+              Parcela
+            </Text>
+            <Text className="text-xs font-sans-semibold text-slate-800 mt-0.5">
+              {item.installment}
+            </Text>
+          </View>
+
+          <View className="items-end">
+            <Text className="text-[10px] uppercase font-sans-semibold text-slate-400 tracking-wider">
+              {isPaid ? 'Pagamento' : 'Vencimento'}
+            </Text>
+            <Text
+              className={cn(
+                'text-xs font-numeric-bold mt-0.5',
+                isOverdue
+                  ? 'text-red-700'
+                  : isToday
+                  ? 'text-amber-700'
+                  : isPaid
+                  ? 'text-emerald-800'
+                  : 'text-slate-800'
+              )}
+            >
+              {isPaid && item.paidAt
+                ? formatDate(item.paidAt)
+                : formatDate(item.dueDate)}
+            </Text>
+          </View>
+        </View>
+
+        <View className="flex-row items-center justify-between gap-3 pt-0.5">
+          <View>
+            <Text className="text-[10px] uppercase font-sans-semibold text-slate-400 tracking-wider">
+              Valor Total
+            </Text>
+            <Text
+              className={cn(
+                'text-lg font-numeric-bold tracking-tight leading-tight',
+                isOverdue
+                  ? 'text-red-600'
+                  : isToday
+                  ? 'text-amber-600'
+                  : isPaid
+                  ? 'text-emerald-700'
+                  : 'text-slate-950'
+              )}
+            >
+              {formatCurrency(
+                isPaid ? item.paidAmount ?? item.totalAmount : item.totalAmount
+              )}
+            </Text>
+          </View>
 
           {isPaid ? (
             <Pressable
@@ -113,23 +191,44 @@ export const ReceivableCard: React.FC<ReceivableCardProps> = React.memo(
                 e.stopPropagation();
                 onOpenReceipt(item);
               }}
-              className="flex-row items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 active:bg-emerald-100"
+              className="flex-row items-center justify-center gap-1.5 min-w-[78px] h-8 px-3 rounded-md border border-emerald-300 bg-emerald-50 active:bg-emerald-100"
             >
-              <CheckCircle2 size={15} color="#059669" />
+              <CheckCircle2 size={14} color="#047857" />
               <Text className="text-xs font-sans-semibold text-emerald-700">
-                Comprovante
+                Recibo
               </Text>
             </Pressable>
-          ) : null}
-
-          <Pressable
-            onPress={() => onOpenDetails(item.id)}
-            className="flex-row items-center gap-1 px-3 py-2 rounded-xl bg-slate-100 active:bg-slate-200"
-          >
-            <FileText size={14} color="#334155" />
-            <Text className="text-xs font-sans-semibold text-slate-700">Detalhes</Text>
-            <ChevronRight size={13} color="#64748b" />
-          </Pressable>
+          ) : (
+            <Pressable
+              disabled={!FEATURES.PAYMENT_GATEWAY_ENABLED}
+              onPress={(e) => e.stopPropagation()}
+              className={cn(
+                'items-center justify-center min-w-[74px] h-8 px-3.5 rounded-md border',
+                FEATURES.PAYMENT_GATEWAY_ENABLED
+                  ? isOverdue
+                    ? 'border-red-600 bg-transparent'
+                    : isToday
+                    ? 'border-amber-600 bg-transparent'
+                    : 'border-brand-600 bg-transparent'
+                  : 'bg-slate-100 border-slate-200 opacity-60'
+              )}
+            >
+              <Text
+                className={cn(
+                  'text-xs font-sans-semibold',
+                  FEATURES.PAYMENT_GATEWAY_ENABLED
+                    ? isOverdue
+                      ? 'text-red-600'
+                      : isToday
+                      ? 'text-amber-600'
+                      : 'text-brand-600'
+                    : 'text-slate-400'
+                )}
+              >
+                Pagar
+              </Text>
+            </Pressable>
+          )}
         </View>
       </Pressable>
     );

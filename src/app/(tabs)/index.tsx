@@ -64,11 +64,13 @@ export default function FinanceDashboardScreen() {
     searchQuery,
     searchType,
     periodFilter,
+    selectedIds,
     activeDetailsId,
     setStatusFilter,
     setSearchQuery,
     setSearchType,
     setPeriodFilter,
+    toggleSelect,
     openDetailsModal,
     closeDetailsModal,
     resetFilters,
@@ -118,8 +120,7 @@ export default function FinanceDashboardScreen() {
             <FinanceSummaryRow
               summary={summaryQuery.data}
               isLoading={summaryQuery.isLoading}
-              activeStatus={statusFilter}
-              onSelectStatus={setStatusFilter}
+              isError={summaryQuery.isError}
             />
 
             <View className="px-4 gap-2.5">
@@ -195,6 +196,8 @@ export default function FinanceDashboardScreen() {
           <View className="px-4">
             <ReceivableCard
               item={item}
+              isSelected={selectedIds.includes(item.id)}
+              onToggleSelect={toggleSelect}
               onOpenDetails={openDetailsModal}
               onOpenBoleto={(r) => router.push(`/documents/boleto/${r.id}`)}
               onOpenReceipt={(r) => router.push(`/documents/receipt/${r.id}`)}

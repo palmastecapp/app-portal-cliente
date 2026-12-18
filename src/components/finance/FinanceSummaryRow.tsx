@@ -1,99 +1,166 @@
-import React from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
-import { AlertTriangle, Clock, Wallet } from 'lucide-react-native';
-import { FinanceSummary, ReceivableStatus } from '@/types/finance';
-import { formatCurrency } from '@/utils/formatters';
-import { cn } from '@/utils/cn';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View } from 'react-native';
+import { AlertCircle, Calendar, CreditCard, Layers } from 'lucide-react-native';
+import { FinanceSummary } from '@/types/finance';
+import { useAuthStore } from '@/store/useAuthStore';
+import { useFinanceStore } from '@/store/useFinanceStore';
+import { getAllCachedReceivables } from '@/services/erpweb/receivablesCache';
+import {
+  SummaryMobileCard,
+  SummaryMobileTabItem,
+} from '@/components/ui/SummaryMobileCard';
+import { FEATURES } from '@/constants/features';
+
+type FinanceMobileTab = 'selected' | 'overdue' | 'upcoming' | 'total';
 
 interface FinanceSummaryRowProps {
   summary?: FinanceSummary;
   isLoading?: boolean;
-  activeStatus: ReceivableStatus;
-  onSelectStatus: (status: ReceivableStatus) => void;
+  isError?: boolean;
 }
 
 export const FinanceSummaryRow: React.FC<FinanceSummaryRowProps> = ({
   summary,
   isLoading,
-  activeStatus,
-  onSelectStatus,
+  isError,
 }) => {
-  const cards = [
+  const selectedAccountId = useAuthStore((s) => s.selectedAccountId);
+  const selectedIds = useFinanceStore((s) => s.selectedIds);
+  const clearSelection = useFinanceStore((s) => s.clearSelection);
+
+  useEffect(() => {
+    clearSelection();
+  }, [selectedAccountId, clearSelection]);
+
+  const { selectedCount, selectedTotal } = useMemo(() => {
+    if (selectedIds.length === 0) {
+      return { selectedCount: 0, selectedTotal: 0 };
+    }
+    const idSet = new Set(selectedIds);
+    const items = getAllCachedReceivables().filter((item) => idSet.has(item.id));
+    const total = items.reduce((acc, curr) => acc + curr.totalAmount, 0);
+    return { selectedCount: items.length, selectedTotal: total };
+  }, [selectedIds]);
+
+  const overdueAmount = summary?.overdueAmount ?? 0;
+  const overdueCount = summary?.overdueCount ?? 0;
+  const upcomingAmount = summary?.upcomingAmount ?? 0;
+  const upcomingCount = summary?.upcomingCount ?? 0;
+  const totalDebtAmount = summary?.totalDebtAmount ?? 0;
+  const totalDebtCount = summary?.totalDebtCount ?? 0;
+
+  const [activeTab, setActiveTab] = useState<FinanceMobileTab>(
+    selectedCount > 0 ? 'selected' : overdueCount > 0 ? 'overdue' : 'upcoming'
+  );
+  const [prevSelectedCount, setPrevSelectedCount] = useState(selectedCount);
+
+  if (selectedCount !== prevSelectedCount) {
+    setPrevSelectedCount(selectedCount);
+    if (selectedCount > prevSelectedCount && selectedCount > 0) {
+      setActiveTab('selected');
+    }
+  }
+
+  const tabs: SummaryMobileTabItem<FinanceMobileTab>[] = [
     {
-      key: 'total',
-      title: 'Total em Aberto',
-      amount: summary?.totalDebtAmount ?? 0,
-      count: summary?.totalDebtCount ?? 0,
-      icon: Wallet,
-      iconColor: '#2563eb',
-      iconBg: 'bg-brand-50',
-      accent: activeStatus === 'all_open' ? 'border-brand-400 bg-brand-50/40' : 'border-slate-200 bg-white',
-      onPress: () => onSelectStatus('all_open'),
+      id: 'selected',
+      label: 'Parcelas Selecionadas',
+      amount: selectedTotal,
+      count: selectedCount,
+      icon: (
+        <Layers
+          size={16}
+          color={activeTab === 'selected' ? '#ffffff' : '#64748b'}
+        />
+      ),
+      variant: 'blue-selected',
+      showBadge: true,
+      countText:
+        selectedCount > 0
+          ? `${selectedCount} ${selectedCount === 1 ? 'parcela marcada' : 'parcelas marcadas'}`
+          : 'Nenhuma parcela marcada',
+      canAction: selectedCount > 0,
+      actionText: selectedCount > 0 ? 'Pagar selecionados' : null,
+      actionDisabled: !FEATURES.PAYMENT_GATEWAY_ENABLED,
     },
     {
-      key: 'overdue',
-      title: 'Vencidos',
-      amount: summary?.overdueAmount ?? 0,
-      count: summary?.overdueCount ?? 0,
-      icon: AlertTriangle,
-      iconColor: '#e11d48',
-      iconBg: 'bg-rose-50',
-      accent: activeStatus === 'overdue' ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200 bg-white',
-      onPress: () => onSelectStatus('overdue'),
+      id: 'overdue',
+      label: 'Parcelas Vencidas',
+      amount: overdueAmount,
+      count: overdueCount,
+      icon: (
+        <AlertCircle
+          size={16}
+          color={activeTab === 'overdue' ? '#ffffff' : '#64748b'}
+        />
+      ),
+      variant: 'red',
+      showBadge: true,
+      countText: isError
+        ? 'Falha ao sincronizar'
+        : isLoading
+        ? 'Sincronizando...'
+        : `${overdueCount} ${overdueCount === 1 ? 'título vencido' : 'títulos vencidos'}`,
+      canAction: overdueCount > 0,
+      actionText: overdueCount > 0 ? 'Pagar vencidos' : null,
+      actionDisabled: !FEATURES.PAYMENT_GATEWAY_ENABLED,
+      isLoading,
     },
     {
-      key: 'upcoming',
-      title: 'A Vencer',
-      amount: summary?.upcomingAmount ?? 0,
-      count: summary?.upcomingCount ?? 0,
-      icon: Clock,
-      iconColor: '#d97706',
-      iconBg: 'bg-amber-50',
-      accent: 'border-slate-200 bg-white',
-      onPress: () => onSelectStatus('all_open'),
+      id: 'upcoming',
+      label: 'Parcelas A Vencer',
+      amount: upcomingAmount,
+      count: upcomingCount,
+      icon: (
+        <Calendar
+          size={16}
+          color={activeTab === 'upcoming' ? '#ffffff' : '#64748b'}
+        />
+      ),
+      variant: 'blue',
+      showBadge: false,
+      countText: isError
+        ? 'Falha ao sincronizar'
+        : isLoading
+        ? 'Sincronizando...'
+        : `${upcomingCount} ${upcomingCount === 1 ? 'título futuro' : 'títulos futuros'}`,
+      canAction: upcomingCount > 0,
+      actionText: upcomingCount > 0 ? 'Pagar agora' : null,
+      actionDisabled: !FEATURES.PAYMENT_GATEWAY_ENABLED,
+      isLoading,
+    },
+    {
+      id: 'total',
+      label: 'Dívida Total',
+      amount: totalDebtAmount,
+      count: totalDebtCount,
+      icon: (
+        <CreditCard
+          size={16}
+          color={activeTab === 'total' ? '#ffffff' : '#64748b'}
+        />
+      ),
+      variant: 'slate',
+      showBadge: false,
+      countText: isError
+        ? 'Falha ao sincronizar'
+        : isLoading
+        ? 'Sincronizando...'
+        : `${totalDebtCount} ${totalDebtCount === 1 ? 'título em aberto' : 'títulos em aberto'}`,
+      canAction: totalDebtCount > 0,
+      actionText: totalDebtCount > 0 ? 'Pagar tudo' : null,
+      actionDisabled: !FEATURES.PAYMENT_GATEWAY_ENABLED,
+      isLoading,
     },
   ];
 
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}
-      className="grow-0"
-    >
-      {cards.map((c) => {
-        const Icon = c.icon;
-        return (
-          <Pressable
-            key={c.key}
-            onPress={c.onPress}
-            className={cn(
-              'w-[162px] rounded-2xl border p-3.5 gap-2 shadow-xs',
-              c.accent
-            )}
-          >
-            <View className="flex-row items-center justify-between">
-              <View className={cn('w-7 h-7 rounded-lg items-center justify-center', c.iconBg)}>
-                <Icon size={15} color={c.iconColor} />
-              </View>
-              <Text className="text-[11px] font-numeric text-slate-500">
-                {isLoading ? '...' : `${c.count} título(s)`}
-              </Text>
-            </View>
-            <View>
-              <Text className="text-[11px] font-sans-medium text-slate-500">
-                {c.title}
-              </Text>
-              <Text
-                className="text-base font-numeric-bold text-slate-900 mt-0.5"
-                numberOfLines={1}
-              >
-                {isLoading ? 'R$ --' : formatCurrency(c.amount)}
-              </Text>
-            </View>
-          </Pressable>
-        );
-      })}
-    </ScrollView>
+    <View className="px-4">
+      <SummaryMobileCard
+        tabs={tabs}
+        activeTabId={activeTab}
+        onTabChange={setActiveTab}
+      />
+    </View>
   );
 };

@@ -7,7 +7,7 @@ import {
   View,
 } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { Calendar, CheckCircle2, Clock, ShoppingBag } from 'lucide-react-native';
+import { Calendar, ShoppingBag } from 'lucide-react-native';
 import { PortalHeader } from '@/components/layout/PortalHeader';
 import { AccountScopeSheet } from '@/components/layout/AccountScopeSheet';
 import { PeriodFilterSheet } from '@/components/common/PeriodFilterSheet';
@@ -15,19 +15,21 @@ import {
   SearchFilterInput,
   SearchFilterOption,
 } from '@/components/common/SearchFilterInput';
+import { PurchasesSummaryCard } from '@/components/purchases/PurchasesSummaryCard';
 import { PurchaseCard } from '@/components/purchases/PurchaseCard';
 import { PurchaseDetailsSheet } from '@/components/purchases/PurchaseDetailsSheet';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { usePurchasesInfinite, usePurchasesSummary } from '@/hooks/usePurchases';
 import { usePurchasesStore } from '@/store/usePurchasesStore';
 import { PurchaseSearchType, PurchaseStatusFilter } from '@/types/purchases';
-import { formatCurrency } from '@/utils/formatters';
 import { PeriodFilter } from '@/types/finance';
 import { cn } from '@/utils/cn';
 
 const PURCHASE_TABS: { id: PurchaseStatusFilter; label: string }[] = [
-  { id: 'abertos', label: 'Em Aberto' },
-  { id: 'pagos', label: 'Finalizados' },
+  { id: 'abertos', label: 'Abertos' },
+  { id: 'a_pagar', label: 'A Pagar' },
+  { id: 'atrasados', label: 'Atrasados' },
+  { id: 'pagos', label: 'Pagos' },
 ];
 
 const PURCHASE_SEARCH_OPTIONS: SearchFilterOption<PurchaseSearchType>[] = [
@@ -117,57 +119,13 @@ export default function PurchasesScreen() {
         onEndReachedThreshold={0.4}
         ListHeaderComponent={
           <View className="px-4 pt-3 pb-2 gap-3">
-            <View className="flex-row gap-2.5">
-              <Pressable
-                onPress={() => setStatusFilter('abertos')}
-                className={cn(
-                  'flex-1 rounded-2xl border p-3.5 gap-1.5',
-                  statusFilter === 'abertos'
-                    ? 'bg-amber-50/50 border-amber-300'
-                    : 'bg-white border-slate-200'
-                )}
-              >
-                <View className="flex-row items-center justify-between">
-                  <Clock size={16} color="#d97706" />
-                  <Text className="text-[11px] font-numeric text-slate-500">
-                    {summaryQuery.data?.pedidosAbertos ?? 0} ped.
-                  </Text>
-                </View>
-                <Text className="text-[11px] font-sans-medium text-slate-500">
-                  Em Aberto
-                </Text>
-                <Text className="text-sm font-numeric-bold text-slate-900">
-                  {summaryQuery.isLoading
-                    ? 'R$ --'
-                    : formatCurrency(summaryQuery.data?.valorAbertos ?? 0)}
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => setStatusFilter('pagos')}
-                className={cn(
-                  'flex-1 rounded-2xl border p-3.5 gap-1.5',
-                  statusFilter === 'pagos'
-                    ? 'bg-emerald-50/50 border-emerald-300'
-                    : 'bg-white border-slate-200'
-                )}
-              >
-                <View className="flex-row items-center justify-between">
-                  <CheckCircle2 size={16} color="#059669" />
-                  <Text className="text-[11px] font-numeric text-slate-500">
-                    {summaryQuery.data?.pedidosPagos ?? 0} ped.
-                  </Text>
-                </View>
-                <Text className="text-[11px] font-sans-medium text-slate-500">
-                  Finalizados
-                </Text>
-                <Text className="text-sm font-numeric-bold text-slate-900">
-                  {summaryQuery.isLoading
-                    ? 'R$ --'
-                    : formatCurrency(summaryQuery.data?.valorPagos ?? 0)}
-                </Text>
-              </Pressable>
-            </View>
+            <PurchasesSummaryCard
+              summary={summaryQuery.data}
+              isLoading={summaryQuery.isLoading}
+              isError={summaryQuery.isError}
+              activeStatus={statusFilter}
+              onSelectStatus={setStatusFilter}
+            />
 
             <View className="flex-row bg-slate-200/70 p-1 rounded-xl gap-1">
               {PURCHASE_TABS.map((t) => {
